@@ -45,11 +45,25 @@ svg{width:100%;height:auto}
 #tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
 #tabs button{background:none;color:var(--mute);font-size:12px;padding:6px 2px}
 #tabs button[aria-current="page"]{background:var(--field);color:var(--gold)}
-body.typing #tabs{display:none}
+body.typing #tabs,#tabs[hidden]{display:none}
 #timer{position:fixed;left:10px;right:10px;bottom:0;margin-bottom:calc(76px + env(safe-area-inset-bottom,0px));padding:10px 12px;border-radius:22px;background:var(--gold);color:#17130a;display:flex;justify-content:space-between;align-items:center;gap:6px;box-shadow:0 10px 30px #0008}
 #timer[hidden]{display:none}#timer b{display:block;font:600 30px/1 Outfit,sans-serif}#timer span{flex:1;font-size:12px}
 #timer button{background:#0000001f;color:inherit}
 :root[data-mod="acik"] #timer{color:#fff}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:4px 0;margin-top:8px}.strip button{flex:none;width:46px;padding:0;border-radius:50%}
+.strip .full{background:#27945a;color:#fff}.strip [aria-current]{border:2px solid var(--gold)}
+.ex h2{font:600 24px/1.25 Outfit,sans-serif;margin:18px 0 2px}.ex>p{font-size:13px}
+.ex .row{grid-template-columns:40px 1fr 76px 64px 50px;gap:6px;margin-top:8px}.ex .row input{min-height:52px}
+.ex .hd{min-height:0;font-size:12px;color:var(--mute);text-align:center;margin-top:14px}
+.ex .row .prev{background:none;color:var(--mute);font-size:13px;font-weight:400}
+.wide{width:100%;margin-top:10px;min-height:52px}.main{background:var(--gold);color:var(--bg)}
+.ex details{border-radius:16px}.ex summary{border:0;padding:14px;font-weight:600}
+.ex .drop{color:var(--mute);font-size:12px}.ex .drop input{min-height:44px;font-size:17px}.ex .drop span{grid-column:span 2;text-align:right;padding-right:8px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.grp button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:none;border-radius:0;padding:14px 16px;min-height:62px}
+.grp button+button{border-top:1px solid var(--line)}.grp small{display:block;color:var(--mute);font-weight:400}.grp i{font-style:normal;color:var(--mute);font-size:20px}
+.sec{font:600 17px Outfit,sans-serif;margin:22px 4px 8px}
+.meas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.meas b{font-size:24px;color:var(--ink)}.meas span{color:var(--mute);font-size:12px}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -115,17 +129,18 @@ const sessions=()=>Object.keys(store).filter(k=>/^\d{4}-/.test(k)).sort();
 const doneSets=id=>Object.values(store[id].ex||{}).flat().filter(isWork).length;
 function history(n){return sessions().map(id=>{const sets=(store[id].ex?.[n]||[]).filter(x=>isWork(x)&&num(x.r));if(!sets.length)return null;
  const best=sets.reduce((m,x)=>(assisted(n)?num(x.kg)<num(m.kg):e1(x)>e1(m))?x:m);return {date:id.slice(0,10),best,v:assisted(n)?num(best.kg):e1(best),sets}}).filter(Boolean)}
-const setText=(n,x)=>(x.kg?x.kg+" kg"+(assisted(n)?" destek":"")+" × ":"")+x.r+(x.rir?", RIR "+x.rir:"");
+const setText=(n,x)=>(x.kg?x.kg+" kg"+(assisted(n)?" destek":"")+" × ":"")+x.r+(x.rir?", RIR "+x.rir:"")+(x.drops||[]).filter(y=>y.r).map(y=>" + drop "+(y.kg?y.kg+" kg × ":"")+y.r).join("");
 const change=(n,h)=>h.length<2||!h[0].v?null:(h.at(-1).v-h[0].v)/h[0].v*100*(assisted(n)?-1:1);
 function muscle(n){const own=store.settings?.muscle?.[n];if(own)return own;const r=[[/calf/i,"Kalf"],[/leg curl|romanian/i,"Arka bacak"],[/squat|extension$|leg ext/i,n==="Back extension"?"Alt sırt":"Ön bacak"],[/hip|dış/i,"Kalça"],[/lateral|shoulder press/i,"Omuz"],[/reverse fly/i,"Arka omuz"],[/incline press|incline dumbbell|smith|pec/i,"Göğüs"],[/skull|pushdown/i,"Triceps"],[/reverse curl/i,"Ön kol"],[/curl/i,"Biceps"],[/shrug/i,"Trapez"],[/crunch/i,"Karın"]];return (r.find(x=>x[0].test(n))||[0,"Sırt"])[1]}
 const TABS=[["","Ana Sayfa"],["antrenman","Antrenman"],["istatistik","İstatistik"],["profil","Profil"]];
 const PROFILE=["olcu","foto","program","kutuphane","gunluk","yedek"];
 function tabs(){const cur=page.startsWith("gun-")?"antrenman":PROFILE.includes(page)?"profil":page.startsWith("gecmis-")?"istatistik":page;
  $("tabs").replaceChildren(...TABS.map(([h,t])=>btn(t,()=>{if(h==="antrenman"){wk=0;go_("gun-"+today)}else go_(h)},h===cur?{"aria-current":"page"}:{})))}
-const volume=id=>Object.entries(store[id].ex||{}).reduce((t,[n,a])=>assisted(n)?t:t+a.filter(isWork).reduce((u,x)=>u+num(x.kg)*num(x.r),0),0);
+const volume=id=>Object.entries(store[id].ex||{}).reduce((t,[n,a])=>assisted(n)?t:t+a.filter(isWork).reduce((u,x)=>u+num(x.kg)*num(x.r)+(x.drops||[]).reduce((v,y)=>v+num(y.kg)*num(y.r),0),0),0);
 const weekIds=w=>sessions().filter(id=>id.slice(0,10)>=dateOf(-7*w)&&id.slice(0,10)<=dateOf(6-7*w)&&doneSets(id));
 const volumes=n=>Array.from({length:n},(_,i)=>Math.round(weekIds(n-1-i).reduce((t,id)=>t+volume(id),0)));
 let pick="";
+const shown={},counts={};
 const superOf=k=>store.settings?.super?.[k]||{"T-bar row":true,"Hammer curl":true,"Back extension":true};
 function plates(){const w=el("div");w.hidden=true;const t=inp("Toplam hedef kg","decimal"),b=inp("Bar ağırlığı kg","decimal"),out=el("div");b.value=20;
  const col_={25:"#c0392b",20:"#2559c7",15:"#b8860b",10:"#218a48",5:"#6b7280",2.5:"#333a45",1.25:"#8b929c"};
@@ -148,7 +163,7 @@ function head(t,sub){$("title").textContent=t;$("date").textContent=sub}
 function render(){
  document.documentElement.setAttribute("data-mod",store.settings?.theme||"koyu");
  const box=$("list");box.replaceChildren();
- $("back").hidden=["","istatistik","profil"].includes(page)||page.startsWith("gun-");tabs();
+ $("back").hidden=["","istatistik","profil"].includes(page);tabs();$("tabs").hidden=page.startsWith("gun-");
  document.documentElement.style.setProperty("--c",color(WEEK[sel??today]));
  if(!ready){head("Antrenman","");return}
  if(page==="istatistik")return stats(box);
@@ -171,46 +186,56 @@ function render(){
  const key=WEEK[sel],[name,list]=P[key],date=dateOf(sel+7*wk),id=date+"_"+key;
  head(name,trDate(date)+(mins(id)?", süre "+mins(id)+" dk":""));
  if(!list.length){box.append(el("p","Dinlenme günü."));return}
- const cards=[],links=superOf(key),after=(d,xi)=>{const to=links[list[xi][0]]&&cards[xi+1]?cards[xi+1]:links[list[xi-1]?.[0]]?cards[xi-1]:null;return to};
- list.forEach(([ex,target,reps,note],xi)=>{
-  const d=el("details"),sum=el("summary"),info=el("small"),body=el("div",null,{class:"body"}),rows=el("div");
-  const cur=()=>store[id]?.ex?.[ex]||[];
-  const old=history(ex).filter(h=>h.date<date).at(-1);
-  sum.append(el("b",ex),info);
-    if(note)body.append(el("p",note));
-  const memo=inp("Notun: koltuk, tutuş, ağrı…");memo.value=store.settings?.notes?.[ex]||"";memo.oninput=()=>{(settings().notes??={})[ex]=memo.value;save("settings")};body.append(memo);
-  let count=Math.max(target,cur().length);
-  const mark=()=>{let active=false;[...rows.children].forEach((w,i)=>{const r=w.firstChild,ok=isDone(cur()[i]);r.classList.toggle("done",ok);r.classList.toggle("active",!ok&&!active);if(!ok)active=true});
-   const c=cur().filter(isDone).length;info.textContent=target+" set × "+reps+", "+c+"/"+count+(c>=count?" ✓":"")};
-  const put=(i,f,v)=>{const s=store[id]??={ex:{}},a=s.ex[ex]??=[];for(let j=0;j<=i;j++)a[j]??={ok:false};a[i][f]=v;save(id)};
-  const add=i=>{
-   const w=el("div"),r=el("div",null,{class:"row"}),sub=el("div",null,{class:"sub"}),o=old?.sets[i];r.append(btn(i+1,()=>{sub.hidden=!sub.hidden},{class:"num","aria-label":"Set "+(i+1)+" ayrıntıları"}));
-   const field=(f,label,mode)=>{const n=el("input",null,{inputmode:mode,placeholder:label,"aria-label":label});n.value=cur()[i]?.[f]||"";if(o?.[f])n.placeholder=o[f];n.oninput=()=>{put(i,f,n.value);mark()};return n};
-   const kg=field("kg","kg","decimal"),rp=field("r","tekrar","numeric"),rir=el("select",null,{"aria-label":"RIR"});
-   ["","0","1","2","3","4+"].forEach(v=>rir.append(el("option",v?v+" RIR":"RIR",{value:v})));rir.value=cur()[i]?.rir||"";rir.onchange=()=>put(i,"rir",rir.value);
-   const ok=btn("✓",()=>{const v=!isDone(cur()[i]);if(v&&!rp.value){say("Önce tekrar sayısını yaz.");rp.focus();return}
-     if(v){const x=store[id]??={ex:{}};x.t0??=Date.now();x.t1=Date.now();if(date!==iso(now)){delete x.t0;delete x.t1}}put(i,"ok",v);mark();if(!v)return;
-     const first=links[ex]&&cards[xi+1];if(!first)start(+rest.value||120);
-     const mate=after(d,xi);if(mate){const pairDone=cur().filter(isDone).length>=count&&mate.textContent.includes(" ✓");if(!pairDone){d.open=false;mate.open=true;mate.scrollIntoView({behavior:"smooth"});return}}
-     if(cur().filter(isDone).length>=count){const nx=cards[xi+1];if(nx){d.open=false;nx.open=true;nx.scrollIntoView({behavior:"smooth"})}else if(cards.every(c=>c.textContent.includes(" ✓")))go_("ozet-"+id)}},{class:"ok","aria-label":"Set tamamlandı"});
-   r.append(kg,rp,rir,ok);
-   const pickSel=(f,label,opts)=>{const q=el("select",null,{"aria-label":label});opts.forEach(([v,t])=>q.append(el("option",t,{value:v})));q.value=cur()[i]?.[f]||"";q.onchange=()=>{put(i,f,q.value);mark()};return q};
-   sub.hidden=true;sub.append(pickSel("t","Set türü",[["","Normal"],["W","Isınma"],["D","Drop"],["F","Tükeniş"]]),field("d","drop kg","text"),btn("Kg kopyala",()=>{const v=o?.kg||cur()[i-1]?.kg;if(v){kg.value=v;put(i,"kg",v)}}));
-   w.append(r,sub);rows.append(w);
-  };
-  for(let i=0;i<count;i++)add(i);
-  const tools=el("div",null,{class:"tools"}),rest=el("input",null,{inputmode:"numeric","aria-label":"Dinlenme saniyesi"});
-  rest.value=store.settings?.rest?.[ex]??120;
-  rest.oninput=()=>{const st=store.settings??={};st.rest??={};st.rest[ex]=rest.value;save("settings")};
-  const calc=plates();
-  tools.append(btn("+ Set",()=>{add(count++);mark()}),btn("Geçmiş",()=>go_("gecmis-"+ALL.indexOf(ex))),btn("Plaka",()=>{calc.hidden=!calc.hidden}),el("span","Dinlenme sn"),rest);
-  body.append(rows,tools,calc,el("p","Drop, ısınma ve kopyalama için set numarasına dokun."));
-  const mateName=links[ex]?list[xi+1]?.[0]:links[list[xi-1]?.[0]]?list[xi-1][0]:null;
-  if(mateName){d.className="ss";body.prepend(el("p","Süperset: "+mateName))}
-  mark();d.append(sum,body);box.append(d);cards.push(d);
- });
- (cards.find(c=>!c.textContent.includes(" ✓"))||cards[0]).open=true;
- box.append(btn("Antrenmanı bitir ve özeti gör",()=>go_("ozet-"+id),{style:"width:100%;margin-top:6px"}));
+ const links=superOf(key),setsOf=n=>store[id]?.ex?.[n]||[];
+ const need=x=>counts[id+x[0]]??=Math.max(x[1],setsOf(x[0]).length);
+ const full=x=>setsOf(x[0]).filter(isDone).length>=need(x);
+ let xi=shown[id]??Math.max(0,list.findIndex(x=>!full(x)));
+ xi=shown[id]=Math.min(xi,list.length-1);
+ const open_=i=>{shown[id]=i;render();scrollTo(0,0)};
+ const strip=el("div",null,{class:"strip"});
+ list.forEach((x,i)=>strip.append(btn(i+1,()=>open_(i),{class:full(x)?"full":"","aria-label":x[0],...(i===xi?{"aria-current":"step"}:{})})));
+ const [ex,target,reps,note]=list[xi],d=el("section",null,{class:"ex"}),rows=el("div");
+ const cur=()=>setsOf(ex),old=history(ex).filter(h=>h.date<date).at(-1),count=need(list[xi]);
+ d.append(el("h2",ex),el("p",target+" set × "+reps+(note?". "+note:"")));
+ const mate=links[ex]?xi+1:links[list[xi-1]?.[0]]?xi-1:-1;
+ if(list[mate])d.append(btn("Süperset eşine geç: "+list[mate][0],()=>open_(mate),{class:"wide"}));
+ const hd=el("div",null,{class:"row hd"});["Set","Önceki","kg","Tekrar",""].forEach(t=>hd.append(el("span",t)));d.append(hd);
+ const addDrop=i=>{put(i,"drops",[...(cur()[i]?.drops||[]),{kg:"",r:""}]);clearInterval(tick);$("timer").hidden=true;render()};
+ const put=(i,f,v)=>{const z=store[id]??={ex:{}},a=z.ex[ex]??=[];for(let j=0;j<=i;j++)a[j]??={ok:false};a[i][f]=v;save(id)};
+ const mark=()=>{[...rows.children].forEach((w,i)=>w.firstChild.classList.toggle("done",isDone(cur()[i])));strip.children[xi].classList.toggle("full",full(list[xi]))};
+ for(let i=0;i<count;i++){
+  const w=el("div"),r=el("div",null,{class:"row"}),sub=el("div",null,{class:"sub"}),o=old?.sets[i];
+  const field=(f,label,mode)=>{const n=el("input",null,{inputmode:mode,"aria-label":label,placeholder:o?.[f]||"–"});n.value=cur()[i]?.[f]||"";n.oninput=()=>{put(i,f,n.value);mark()};return n};
+  const kg=field("kg","kg","decimal"),rp=field("r","tekrar","numeric");
+  const prev=btn(o?(o.kg?o.kg+" × ":"")+o.r:"–",()=>{if(!o)return;if(o.kg){kg.value=o.kg;put(i,"kg",o.kg)}rp.value=o.r;put(i,"r",o.r)},{class:"prev","aria-label":"Önceki değerleri doldur"});
+  const ok=btn("✓",()=>{const v=!isDone(cur()[i]);if(v&&!rp.value){say("Önce tekrar sayısını yaz.");rp.focus();return}
+    if(v){const x=store[id]??={ex:{}};x.t0??=Date.now();x.t1=Date.now();if(date!==iso(now)){delete x.t0;delete x.t1}}
+    put(i,"ok",v);mark();const sec=num(store.settings?.rest?.[ex]??120);if(v&&sec&&!links[ex])start(sec)},{class:"ok","aria-label":"Set tamamlandı"});
+  r.append(btn(i+1,()=>{sub.hidden=!sub.hidden},{class:"num","aria-label":"Set "+(i+1)+" ayrıntıları"}),prev,kg,rp,ok);
+  const pickSel=(f,label,opts)=>{const q=el("select",null,{"aria-label":label});opts.forEach(([v,t])=>q.append(el("option",t,{value:v})));q.value=cur()[i]?.[f]||"";q.onchange=()=>put(i,f,q.value);return q};
+  sub.hidden=true;sub.append(pickSel("t","Set türü",[["","Normal"],["W","Isınma"],["D","Drop"],["F","Tükeniş"]]),pickSel("rir","RIR",["","0","1","2","3","4+"].map(v=>[v,v?v+" RIR":"RIR"])),field("d","drop kg","text"));
+  sub.lastChild.placeholder="drop kg";if(!cur()[i]?.d)sub.lastChild.remove();
+  sub.append(btn("+ Drop",()=>addDrop(i)));w.append(r,sub);
+  (cur()[i]?.drops||[]).forEach((dr,j)=>{const q=el("div",null,{class:"row drop"});
+   const f2=(f,label,mode)=>{const n=el("input",null,{inputmode:mode,placeholder:label,"aria-label":"Drop "+label});n.value=dr[f]||"";n.oninput=()=>{dr[f]=n.value;save(id)};return n};
+   q.append(el("span","↳ Drop "+(j+1)),f2("kg","kg","decimal"),f2("r","tekrar","numeric"),btn("×",()=>{cur()[i].drops.splice(j,1);save(id);render()},{"aria-label":"Drop sil"}));w.append(q)});
+  rows.append(w);
+ }
+ mark();d.append(rows);
+ d.append(btn("+ Drop set ekle",()=>{let i=count-1;while(i>0&&!isDone(cur()[i]))i--;addDrop(i)},{class:"wide"}));
+ const tools=el("div",null,{class:"tools"});
+ tools.append(btn("− Set",()=>{if(count<2)return;if(isDone(cur()[count-1]))return say("Önce son setin ✓ işaretini kaldır.");store[id]?.ex?.[ex]?.splice(count-1);if(store[id])save(id);counts[id+ex]=count-1;render()}),btn("+ Set",()=>{counts[id+ex]=count+1;render()}));
+ d.append(tools,el("p","Drop, son tamamladığın setin altına eklenir. Isınma, RIR ve başka bir sete drop için set numarasına dokun."));
+ const more=el("details"),body=el("div",null,{class:"body"});
+ const memo=inp("Notun: koltuk, tutuş, ağrı…");memo.value=store.settings?.notes?.[ex]||"";memo.oninput=()=>{(settings().notes??={})[ex]=memo.value;save("settings")};
+ const rest=inp("Dinlenme saniyesi","numeric");rest.value=store.settings?.rest?.[ex]??120;rest.oninput=()=>{(settings().rest??={})[ex]=rest.value;save("settings")};
+ const calc=plates(),t2=el("div",null,{class:"tools"});
+ t2.append(btn("Geçmiş",()=>go_("gecmis-"+ALL.indexOf(ex))),btn("Plaka hesapla",()=>{calc.hidden=!calc.hidden}),btn("Sayacı başlat",()=>start(num(rest.value)||120)));
+ body.append(memo,el("p","Dinlenme süresi, saniye (0 yazarsan sayaç kendi başlamaz)"),rest,t2,calc);
+ more.append(el("summary","Not, dinlenme ve araçlar"),body);d.append(more);
+ if(list[xi+1])d.append(btn("Sonraki hareket: "+list[xi+1][0],()=>open_(xi+1),{class:"wide main"}));
+ d.append(btn("Antrenmanı bitir",()=>go_("ozet-"+id),{class:"wide"}));
+ box.append(strip,d);strip.scrollLeft=Math.max(0,(xi-3)*52);
 }
 const PAGES={gunluk:"Geçmiş",program:"Program",olcu:"Ölçüler",foto:"Fotoğraflar",yedek:"Yedekle"};
 const panel=(...k)=>{const d=el("div",null,{class:"box"});d.append(...k);return d};
@@ -218,10 +243,21 @@ const inp=(label,mode)=>el("input",null,{placeholder:label,"aria-label":label,in
 const settings=()=>store.settings??={};
 const MEAS={kilo:"Kilo (kg)",bel:"Bel (cm)",kol:"Kol (cm)",gogus:"Göğüs (cm)"};
 const EXTRA={
-profil(box){head("Profil","Ölçüler ve ayarlar");const rows=store.body?.rows||{},last=Object.keys(rows).sort().at(-1);
- if(last)box.append(panel(el("p","Son ölçüm, "+trDate(last)),...Object.entries(MEAS).map(([k,t])=>line(t,rows[last][k]||"yok"))));
- const light=store.settings?.theme==="acik";box.append(btn(light?"Koyu temaya geç":"Açık temaya geç",()=>{settings().theme=light?"koyu":"acik";save("settings");render()},{style:"width:100%;margin-top:8px"}));
- Object.entries(PAGES).forEach(([h,t])=>box.append(btn(t+" ›",()=>go_(h),{style:"width:100%;margin-top:8px;text-align:left;padding:14px"})))},
+profil(box){head("Profil","");const rows=store.body?.rows||{},last=Object.keys(rows).sort().at(-1);
+ const all=sessions().filter(doneSets),trio=el("div",null,{class:"trio"});
+ trio.append(card(all.length,"antrenman"),card(all.reduce((t,i)=>t+doneSets(i),0),"set"),card(weekIds(0).length,"bu hafta"));box.append(trio);
+ const sec=t=>box.append(el("h2",t,{class:"sec"}));
+ const item=(t,sub,fn,mark="›")=>{const b=btn(null,fn),x=el("span",t);x.append(el("small",sub));b.append(x,el("i",mark));return b};
+ const group=(...k)=>{const g=el("div",null,{class:"grp"});g.append(...k);box.append(g)};
+ const go=(h,t,sub)=>item(t,sub,()=>go_(h));
+ sec("Vücudun");
+ if(last){const g=el("div",null,{class:"meas"});for(const [k,t] of Object.entries(MEAS)){const c=el("div");c.append(el("b",rows[last][k]||"–"),el("span",t));g.append(c)}box.append(panel(el("p","Son ölçüm, "+trDate(last)),g))}
+ group(go("olcu","Ölçüler",last?"Yeni ölçüm gir, değişimi gör":"İlk ölçümünü gir"),go("foto","Fotoğraflar","Gelişimini karşılaştır"));
+ sec("Antrenman");
+ group(go("program","Program","Hareket ekle, sil, sırala"),go("kutuphane","Egzersizler","Kas grubuna göre"),go("gunluk","Geçmiş",all.length?"Son antrenman "+trDate(all.at(-1).slice(0,10)):"Henüz kayıt yok"));
+ sec("Uygulama");
+ const light=store.settings?.theme==="acik";
+ group(item("Açık tema",light?"Açık":"Kapalı",()=>{settings().theme=light?"koyu":"acik";save("settings");render()},light?"●":"○"),go("yedek","Yedekle","Kayıtlarını indir ya da geri yükle"))},
 gunluk(box){head("Geçmiş","Tüm antrenmanlar");const ids=sessions().filter(doneSets).reverse();if(!ids.length)box.append(el("p","Henüz tamamlanan set yok."));
  ids.forEach(id=>{const d=el("details"),m=el("summary"),b=el("div",null,{class:"body"});m.append(el("b",trDate(id.slice(0,10))+", "+(P[id.slice(11)]?.[0]||"")),el("small",doneSets(id)+" set"+(mins(id)?", "+mins(id)+" dk":"")));
   Object.entries(store[id].ex).forEach(([n,a])=>{const t=a.filter(isDone);if(t.length)b.append(line(n,t.map(x=>setText(n,x)).join(" / ")))});d.append(m,b);box.append(d)})},
@@ -256,7 +292,7 @@ yedek(box){head("Yedekle","Verilerini dosya olarak indir");
  const give=(filename,data)=>dl.save({filename,data}).then(()=>say("Dosya hazırlandı.")).catch(()=>say("İndirme tamamlanmadı."));
  box.append(panel(btn("JSON indir (tüm veriler)",()=>give("antrenman-yedek.json",JSON.stringify(store,null,1))),btn("CSV indir (setler)",()=>{
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"',out=[["tarih","gun","hareket","set","kg","tekrar","rir","drop"]];
-  sessions().forEach(id=>Object.entries(store[id].ex||{}).forEach(([n,a])=>a.forEach((x,i)=>{if(isDone(x))out.push([id.slice(0,10),P[id.slice(11)]?.[0],n,i+1,x.kg,x.r,x.rir,x.d])})));
+  sessions().forEach(id=>Object.entries(store[id].ex||{}).forEach(([n,a])=>a.forEach((x,i)=>{if(isDone(x))out.push([id.slice(0,10),P[id.slice(11)]?.[0],n,i+1,x.kg,x.r,x.rir,[x.d,...(x.drops||[]).map(y=>y.kg+"x"+y.r)].filter(Boolean).join(" / ")])})));
   give("antrenman-setler.csv","\ufeff"+out.map(r=>r.map(q).join(",")).join("\n"))})),el("p","Fotoğraflar yedeğe dahil değil."));
  const file=el("input",null,{type:"file",accept:".json,application/json","aria-label":"Yedek dosyası",style:"width:100%"});
  file.onchange=async()=>{try{const data=JSON.parse(await file.files[0].text());
@@ -314,7 +350,7 @@ function start(sec){
 }
 const shift=ms=>{if(end>Date.now())start(Math.max(0,(end-Date.now()+ms)/1000));else if(ms>0)start(ms/1000)};
 $("plus").onclick=()=>shift(15000);$("minus").onclick=()=>shift(-15000);
-addEventListener("focusin",e=>{if(e.target.tagName==="INPUT"&&e.target.type!=="file"){document.body.classList.add("typing");setTimeout(()=>e.target.scrollIntoView({block:"center",behavior:"smooth"}),300)}});
+addEventListener("focusin",e=>{if(e.target.tagName==="INPUT"&&e.target.type!=="file"){document.body.classList.add("typing")}});
 addEventListener("focusout",()=>document.body.classList.remove("typing"));
 $("back").onclick=()=>go_("");
 addEventListener("hashchange",()=>{if(location.hash.slice(1)!==page)route(location.hash)});
